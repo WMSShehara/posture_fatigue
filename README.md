@@ -1,19 +1,32 @@
-# Desk posture and trapezius fatigue: code and how to use it
+# Wireless monitoring of upper-back posture and trapezius fatigue during computer work
 
-## What changed from your old code
+This project measures whether slouching at a desk increases the load on the
+upper trapezius muscle and whether the muscle fatigues over a working day.
+Two signals are recorded at the same time:
 
-| Old file | New file | Main fixes |
-| --- | --- | --- |
-| ESP32 sketch | `esp32_imu/esp32_imu.ino` | USB cable (Plux keeps Bluetooth), fixed 100 Hz timer, `seq` counter for loss, LED/LCD feedback that is OFF by default |
-| `imu_logger.py` | `imu_logger.py` | Reads 8 values incl. `seq`; you type block markers while recording; shows rate and loss live |
-| `merge_sync.py` | `merge_sync.py` | Correct clocks (old one crashed); reads OpenSignals header; time from `nSeq`; finds the 3-shrug pattern at start AND end; EMG stays at 1000 Hz |
-| none | `calibration.py` | MVC per channel and neutral angle per person |
-| `features.py` | `features.py` | EMG features from 1000 Hz signal, %MVC, MDF on unrectified signal, EMG gaps, angle relative to neutral, arm-hold fatigue slopes, quality checks, quick-look plots |
-| `train_model.py` | `train_model.py` | Posture model with baselines; fatigue model with per-person standardisation; confusion matrices; ESP32 threshold |
-| none | `results.py`, `link_test.py` | Hypothesis tables and plots; wireless loss / rate / jitter |
-| none | `make_demo_data.py` | Simulated recordings to test everything before you have real data |
+- **Muscle activity:** surface EMG from the left and right upper trapezius,
+  recorded wirelessly with a Plux biosignalsplux hub over Bluetooth (1000 Hz).
+- **Posture:** upper-back flexion angle from an MPU6050 IMU on the spine (C7–T2),
+  read by an ESP32 and sent to the PC over USB (100 Hz).
 
-`common.py` holds all settings (sensor orientation, filter bands, window length).
+Each participant is recorded fresh, after 2 h and after 3 h of computer work.
+Every session contains a rest period, a standard arm-hold test (the main fatigue
+measure), a typing task and, in the first session, an upright vs. slouched block.
+A 3-shrug gesture at the start and end of each recording synchronises the two
+streams.
+
+The Python pipeline aligns the signals, normalises EMG to each person's maximal
+contraction (%MVC), extracts muscle and posture features in 30 s windows,
+checks data quality, tests the fatigue and posture hypotheses, and trains small
+machine-learning models (validated leave-one-person-out). The wireless part of
+the project evaluates the Plux Bluetooth link (sample loss, rate, jitter) at
+different distances and with the body blocking the signal, using the wired IMU
+as a reference.
+
+The ESP32 also runs a real-time posture feedback mode: an LCD and three LEDs
+(green = OK, blue = slouching, red = slouching for over 60 s), using an angle
+threshold learned from the recorded data. Feedback is switched off during data
+collection so it does not influence posture.
 
 ## 1. Install (once)
 
@@ -21,10 +34,8 @@
 pip install -r requirements.txt
 ```
 
-Put all files in one folder, e.g. `fatigue_project/`, and open it in VS Code.
-Run every command from that folder.
 
-## 2. Test the pipeline today with simulated data
+## 2. Test the pipeline with simulated data
 
 ```
 python make_demo_data.py
